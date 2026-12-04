@@ -66,6 +66,47 @@ class LogBuffer:
             return lines, self._seq
 
 
+CREATE_NEW_PROCESS_GROUP = 0x00000200
+CREATE_NO_WINDOW = 0x08000000
+CREATE_NEW_CONSOLE = 0x00000010
+
+
+def _close_engine_windows(pid):
+    """Envoie WM_CLOSE aux fenetres du moteur : c'est l'equivalent du Ctrl+C
+    (le moteur sort avec le code 130 et coupe proprement le flux lunettes)."""
+    if os.name != "nt":
+        return 0
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        u_long = ctypes.c_ulong
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND,
+                                                    ctypes.POINTER(u_long)]
+        user32.GetWindowThreadProcessId.restype = u_long
+        user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT,
+                                        wintypes.WPARAM, wintypes.LPARAM]
+        user32.PostMessageW.restype = wintypes.BOOL
+
+        posted = [0]
+        target = int(pid)
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def _callback(hwnd, _lparam):
+            owner = u_long()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+            if owner.value == target:
+                if user32.PostMessageW(hwnd, 0x0010, 0, 0):  # WM_CLOSE
+                    posted[0] += 1
+            return True
+
+        user32.EnumWindows(_callback, 0)
+        return posted[0]
+    except Exception:
+        return 0
+
+
 class Hub:
     """État partagé : journal, processus du moteur, validation des demandes."""
 
@@ -143,11 +184,18 @@ class Hub:
 
             try:
                 flags = 0
+                startup = None
                 if os.name == "nt":
-                    flags = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+                    # Console dediee mais cachee : le moteur garde une console
+                    # (indispensable pour couper le flux proprement au WM_CLOSE).
+                    flags = CREATE_NEW_PROCESS_GROUP | CREATE_NEW_CONSOLE
+                    startup = subprocess.STARTUPINFO()
+                    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                    startup.wShowWindow = 0
                 proc = subprocess.Popen(
                     [engine.path],
                     creationflags=flags,
+                    startupinfo=startup,
                     cwd=os.path.dirname(engine.path) or None,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
@@ -224,13 +272,15 @@ class Hub:
         self.log.add("Arrêt de %s demandé..." % label)
         pid = getattr(proc, "pid", None)
         stopped = False
-        if pid and _send_console_break(pid):
-            try:
-                proc.wait(timeout=10)
-                stopped = True
-                self.log.add("Ctrl+Break envoyé au moteur, flux coupé.")
-            except subprocess.TimeoutExpired:
-                self.log.add("Le moteur n'a pas répondu au Ctrl+Break, arrêt forcé.")
+        if pid:
+            sent = _close_engine_windows(pid)
+            if sent:
+                self.log.add("Fermeture propre demandée au moteur (%d fenêtre(s))." % sent)
+                try:
+                    proc.wait(timeout=15)
+                    stopped = True
+                except subprocess.TimeoutExpired:
+                    self.log.add("Le moteur ne répond pas, arrêt forcé.")
         if not stopped and pid and os.name == "nt":
             try:
                 subprocess.run(
