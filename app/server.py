@@ -178,10 +178,27 @@ class Hub:
             label = self._engine_label or "Le moteur"
 
         self.log.add("Arrêt de %s demandé..." % label)
-        try:
-            proc.terminate()
-        except Exception:
-            pass
+        pid = getattr(proc, "pid", None)
+        killed = False
+        if os.name == "nt" and pid:
+            # Un moteur peut lancer un processus enfant (capture / service) :
+            # terminer seulement le parent laisse le flux actif.
+            try:
+                subprocess.run(
+                    ["taskkill", "/PID", str(pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=15,
+                    check=False,
+                )
+                killed = True
+            except Exception:
+                killed = False
+        if not killed:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
@@ -191,7 +208,23 @@ class Hub:
                 pass
         except Exception:
             pass
+
+        with self._lock:
+            if self._proc is proc:
+                self._proc = None
+            self._engine_label = ""
+        self.log.add("%s arrêté." % label)
         return {"ok": True, "message": "Moteur arrêté."}
+
+    def runtime(self):
+        """État d'exécution du moteur, ajouté à /api/state."""
+        with self._lock:
+            proc = self._proc
+            label = self._engine_label or ""
+            running = proc is not None and proc.poll() is None
+            pid = proc.pid if proc is not None else None
+        return {"running": running, "engine_label": label,
+                "pid": pid if running else None}
 
     def shutdown(self):
         with self._lock:
@@ -319,7 +352,9 @@ class HubHandler(BaseHTTPRequestHandler):
             self._serve_file(self.hub.ui_dir / "index.html")
         elif path == "/api/state":
             try:
-                self._json(machine_state())
+                snapshot = machine_state()
+                snapshot.update(self.hub.runtime())
+                self._json(snapshot)
             except Exception as exc:
                 self.hub.log.add("Erreur d'état : %s" % exc)
                 self._json({"ok": False, "message": "Impossible de lire l'état."}, status=500)

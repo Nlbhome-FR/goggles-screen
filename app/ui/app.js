@@ -435,6 +435,7 @@
       setStatus("error", "Serveur injoignable.");
     } finally {
       state.busy = false;
+      await syncState();
       updateButtons();
     }
   }
@@ -457,7 +458,35 @@
       setStatus("error", "Serveur injoignable.");
     } finally {
       state.busy = false;
+      await syncState();
       updateButtons();
+    }
+  }
+
+  // Resynchronise l'interface sur l'état réel du serveur : indispensable après un
+  // arrêt (le moteur peut mettre quelques secondes à mourir) et si le moteur
+  // s'arrête tout seul. Évite d'avoir à rafraîchir la page.
+  async function syncState() {
+    try {
+      var snapshot = await getJSON("/api/state");
+      if (snapshot && typeof snapshot.running === "boolean") {
+        var changed = snapshot.running !== state.running;
+        state.running = snapshot.running;
+        if (snapshot.engine_label) {
+          state.engineLabel = snapshot.engine_label;
+        }
+        // Ne pas écraser un message d'erreur affiché : on ne rafraîchit le
+        // bandeau que si l'état d'exécution a réellement changé.
+        if (changed) {
+          if (snapshot.running) {
+            setStatus("running", "Moteur en cours d'exécution.");
+          } else {
+            setStatus("idle", "Prêt à démarrer.");
+          }
+        }
+      }
+    } catch (error) {
+      // serveur momentanément injoignable : on garde l'état affiché
     }
   }
 
@@ -944,6 +973,7 @@
     }
 
     pollLog();
+    window.setInterval(syncState, 5000);
   }
 
   document.addEventListener("DOMContentLoaded", init);
