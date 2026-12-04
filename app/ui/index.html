@@ -20,30 +20,25 @@
 </header>
 
 <main class="layout">
-  <div class="warning alert" id="engines-alert" hidden>
-    Aucun moteur installé : choisissez-en un ci-dessous pour commencer.
-  </div>
-
-  <section class="card card-wide" id="card-engines">
-    <div class="card-head">
-      <h2>Moteurs</h2>
-    </div>
-    <p class="hint">Choisissez une version puis installez le moteur adapté à vos lunettes.</p>
-    <div id="engines-list" class="engines-list">
-      <p class="hint muted">Chargement du catalogue…</p>
-    </div>
-  </section>
-
   <section class="card" id="card-goggles">
     <div class="card-head">
       <h2>Lunettes</h2>
       <span class="step">1</span>
     </div>
     <p class="detected" id="goggles-detected">Détection en cours…</p>
-    <label class="field">
-      <span class="field-label">Modèle</span>
-      <select id="model-select"></select>
-    </label>
+    <p class="hint">Cochez le modèle à utiliser. Un moteur manquant sera proposé à l'installation.</p>
+    <div class="model-list">
+      <label class="check model-check" for="model-goggles3">
+        <input id="model-goggles3" type="checkbox" data-engine="shramko">
+        <span class="model-label">Goggles 3</span>
+        <span class="badge muted" id="badge-shramko">absent</span>
+      </label>
+      <label class="check model-check" for="model-goggles2">
+        <input id="model-goggles2" type="checkbox" data-engine="gogglesbridge">
+        <span class="model-label">Goggles 2 / Integra</span>
+        <span class="badge muted" id="badge-gogglesbridge">absent</span>
+      </label>
+    </div>
     <p class="hint" id="engine-note"></p>
   </section>
 
@@ -111,7 +106,7 @@
 </main>
 
 <footer class="app-footer">
-  <span>Goggles Hub — version <span id="app-version">0.2.0</span></span>
+  <span>Goggles Hub — version <span id="app-version">0.3.0</span></span>
   <button id="notice-toggle" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="notice">Notice</button>
 </footer>
 
@@ -126,6 +121,30 @@
     <li>Le moteur du modèle choisi doit être installé sur la machine.</li>
   </ul>
 </section>
+
+<div class="modal" id="install-modal" hidden>
+  <div class="modal-backdrop" data-modal-close></div>
+  <div class="modal-dialog" id="install-dialog" role="dialog" aria-modal="true" aria-labelledby="install-title">
+    <div class="modal-head">
+      <h2 id="install-title">Installer</h2>
+      <button id="install-close" class="modal-close" type="button" aria-label="Fermer">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="field" id="version-field" hidden>
+        <span class="field-label">Version</span>
+        <select id="version-select"></select>
+      </label>
+      <p class="install-status" id="install-status" aria-live="polite"></p>
+      <div class="modal-actions">
+        <button id="install-btn" class="btn btn-primary" type="button" hidden>Installer</button>
+        <button id="cancel-btn" class="btn btn-ghost" type="button">Annuler</button>
+        <button id="retry-btn" class="btn btn-ghost" type="button" hidden>Réessayer</button>
+        <button id="installed-btn" class="btn btn-ghost" type="button" hidden>J'ai installé</button>
+        <a id="official-link" class="btn btn-ghost" href="#" target="_blank" rel="noopener noreferrer" hidden>Page officielle</a>
+      </div>
+    </div>
+  </div>
+</div>
 
 <script src="/ui/app.js"></script>
 </body>

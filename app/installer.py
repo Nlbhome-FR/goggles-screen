@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ import urllib.request
 
 USER_AGENT = "GogglesHub/0.2"
 CACHE_TTL = 30 * 60
+RETRY_DELAYS = (1.5, 3.0)
 API_URL = "https://api.github.com/repos/%s/releases?per_page=20"
 
 IS_WINDOWS = sys.platform.startswith("win")
@@ -74,9 +76,29 @@ def _friendly_error(exc):
         return "quota GitHub atteint (60 requêtes/heure), réessayez plus tard."
     if code == 404:
         return "dépôt GitHub introuvable."
-    if reason:
-        return str(reason)
-    return str(exc) or exc.__class__.__name__
+    if isinstance(reason, socket.gaierror):
+        return ("Pas d'accès à api.github.com — vérifiez la connexion "
+                "ou le pare-feu")
+    text = str(reason) if reason is not None else str(exc)
+    lowered = text.lower()
+    if ("getaddrinfo" in lowered or "name or service not known" in lowered
+            or "temporary failure in name resolution" in lowered):
+        return ("Pas d'accès à api.github.com — vérifiez la connexion "
+                "ou le pare-feu")
+    return text or exc.__class__.__name__
+
+
+def _urlopen(request, timeout):
+    attempts = len(RETRY_DELAYS) + 1
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            return urllib.request.urlopen(request, timeout=timeout)
+        except Exception as exc:
+            last_error = exc
+            if attempt < len(RETRY_DELAYS):
+                time.sleep(RETRY_DELAYS[attempt])
+    raise last_error
 
 
 def _fetch(engine_key, refresh=False):
@@ -97,7 +119,7 @@ def _fetch(engine_key, refresh=False):
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
+        with _urlopen(request, timeout=15) as response:
             payload = json.loads(response.read().decode("utf-8"))
         if not isinstance(payload, list):
             raise ValueError("réponse GitHub inattendue")
@@ -237,7 +259,7 @@ def install(engine_key, tag, log=None):
             asset["url"], headers={"User-Agent": USER_AGENT}
         )
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:
+            with _urlopen(request, timeout=60) as response:
                 with open(target, "wb") as handle:
                     while True:
                         chunk = response.read(128 * 1024)
