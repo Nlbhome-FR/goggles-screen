@@ -13,10 +13,17 @@ DJI, avec une interface unique : choix du modèle, de la fréquence, du débit e
 ## Prérequis (Windows 10/11 64 bits)
 
 - Un **câble USB-C data** (pas un câble de charge seule).
-- Pour les **Goggles 3** : Shramko Goggles Link installé, firmware 01.00.1600 ou proche.
-- Pour les **Goggles 2 / Integra** : Goggles Bridge installé, plus le pilote USB fourni par
-  DJI Assistant 2 (Consumer Drones Series), et une carte NVIDIA ou AMD récente pour l'encodage.
-- Rien d'autre : pas de compte, pas de connexion Internet une fois l'application lancée.
+- Un **moteur** pour votre modèle de lunettes — l'application le propose au démarrage :
+  - **Goggles 3** → Shramko Goggles Link. L'application détecte l'installation et ouvre la page
+    officielle ; l'installeur se prend chez l'auteur (aucun binaire n'est republié ici).
+  - **Goggles 2 / Integra** → Goggles Bridge. L'application peut **télécharger et lancer
+    l'installeur officiel** (empreinte SHA-256 vérifiée avant exécution), avec un sélecteur de
+    version alimenté par GitHub.
+  - Ceux qui ont les deux modèles peuvent installer les deux : l'application choisit le bon
+    moteur selon le modèle sélectionné.
+- Pour Goggles 2 / Integra : le pilote USB fourni par DJI Assistant 2 (Consumer Drones Series),
+  et une carte NVIDIA ou AMD récente pour l'encodage.
+- Rien d'autre : pas de compte, pas de connexion Internet une fois les moteurs installés.
 
 ## Limites réelles, à connaître avant d'acheter
 

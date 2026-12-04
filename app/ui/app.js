@@ -11,6 +11,7 @@
   var el = {};
   var state = {
     engines: {},
+    catalog: {},
     displays: [],
     selectedModel: null,
     logNext: 0,
@@ -28,6 +29,7 @@
       "engine-note", "resolution-select", "fps-select", "mbit-range", "mbit-value",
       "display-select", "display-hint", "fps-warning", "headtrack-checkbox",
       "status", "status-detail", "start-btn", "stop-btn", "log",
+      "engines-list", "engines-alert", "card-engines",
       "notice-toggle", "notice", "app-version"
     ].forEach(function (id) {
       el[id] = byId(id);
@@ -106,6 +108,253 @@
     target.textContent = "Détecté : " + goggles.map(function (item) {
       return item.name || "lunettes DJI";
     }).join(" · ");
+  }
+
+  function formatDate(value) {
+    if (!value) {
+      return "";
+    }
+    var date = new Date(value);
+    if (isNaN(date.getTime())) {
+      return String(value).slice(0, 10);
+    }
+    var day = String(date.getDate()).padStart(2, "0");
+    var month = String(date.getMonth() + 1).padStart(2, "0");
+    return day + "/" + month + "/" + date.getFullYear();
+  }
+
+  function buildEngineRow(key, catalog) {
+    var row = document.createElement("div");
+    row.className = "engine-row";
+    row.dataset.engine = key;
+
+    var info = document.createElement("div");
+    info.className = "engine-info";
+
+    var title = document.createElement("div");
+    title.className = "engine-title";
+
+    var name = document.createElement("span");
+    name.className = "engine-name";
+    name.textContent = catalog.label || key;
+
+    var badge = document.createElement("span");
+    badge.className = "badge " + (catalog.installed ? "ok" : "muted");
+    badge.textContent = catalog.installed ? "installé" : "absent";
+
+    title.appendChild(name);
+    title.appendChild(badge);
+
+    var path = document.createElement("p");
+    path.className = "hint engine-path";
+    path.textContent = (catalog.installed && catalog.path)
+      ? catalog.path
+      : "Moteur introuvable sur cette machine.";
+
+    info.appendChild(title);
+    info.appendChild(path);
+
+    var controls = document.createElement("div");
+    controls.className = "engine-controls";
+
+    var field = document.createElement("label");
+    field.className = "field engine-field";
+
+    var fieldLabel = document.createElement("span");
+    fieldLabel.className = "field-label";
+    fieldLabel.textContent = "Version";
+
+    var select = document.createElement("select");
+    select.className = "engine-version";
+    select.dataset.engine = key;
+
+    var releases = catalog.releases || [];
+    if (!releases.length) {
+      var empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = catalog.error
+        ? "Catalogue indisponible"
+        : "Aucune version disponible";
+      empty.disabled = true;
+      empty.selected = true;
+      select.appendChild(empty);
+    } else {
+      releases.forEach(function (release) {
+        var option = document.createElement("option");
+        option.value = release.tag || "";
+        var date = formatDate(release.published_at);
+        option.textContent = (release.tag || "(sans nom)") + (date ? " — " + date : "");
+        select.appendChild(option);
+      });
+    }
+
+    field.appendChild(fieldLabel);
+    field.appendChild(select);
+
+    var buttons = document.createElement("div");
+    buttons.className = "engine-buttons";
+
+    var installBtn = document.createElement("button");
+    installBtn.type = "button";
+    installBtn.className = "btn btn-primary";
+    installBtn.dataset.install = key;
+    if (catalog.has_binary) {
+      installBtn.textContent = "Installer";
+    } else {
+      installBtn.disabled = true;
+      installBtn.textContent = "Aucun binaire publié — ouvrir la page officielle";
+    }
+
+    var link = document.createElement("a");
+    link.className = "btn btn-ghost";
+    link.href = catalog.site || "#";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Page officielle";
+
+    buttons.appendChild(installBtn);
+    buttons.appendChild(link);
+
+    var status = document.createElement("p");
+    status.className = "hint engine-status";
+    if (catalog.error) {
+      status.textContent = "Catalogue indisponible : " + catalog.error;
+    }
+
+    controls.appendChild(field);
+    controls.appendChild(buttons);
+    controls.appendChild(status);
+
+    row.appendChild(info);
+    row.appendChild(controls);
+    return row;
+  }
+
+  function renderEngines() {
+    var container = el["engines-list"];
+    container.textContent = "";
+
+    var keys = Object.keys(state.catalog);
+    if (!keys.length) {
+      var empty = document.createElement("p");
+      empty.className = "hint muted";
+      empty.textContent = "Catalogue indisponible : vérifiez la connexion réseau.";
+      container.appendChild(empty);
+      el["engines-alert"].hidden = true;
+      return;
+    }
+
+    var anyInstalled = false;
+    keys.forEach(function (key) {
+      var catalog = state.catalog[key];
+      if (catalog.installed) {
+        anyInstalled = true;
+      }
+      container.appendChild(buildEngineRow(key, catalog));
+    });
+
+    el["engines-alert"].hidden = anyInstalled;
+  }
+
+  async function loadCatalog(refresh) {
+    try {
+      var data = await getJSON("/api/catalog" + (refresh ? "?refresh=1" : ""));
+      state.catalog = {};
+      (data && data.engines ? data.engines : []).forEach(function (entry) {
+        state.catalog[entry.key] = entry;
+      });
+      renderEngines();
+    } catch (error) {
+      state.catalog = {};
+      renderEngines();
+    }
+  }
+
+  function setEngineStatus(key, message) {
+    var row = el["engines-list"].querySelector('.engine-row[data-engine="' + key + '"]');
+    if (!row) {
+      return;
+    }
+    var status = row.querySelector(".engine-status");
+    if (status) {
+      status.textContent = message;
+    }
+  }
+
+  async function installEngine(key) {
+    var catalog = state.catalog[key];
+    if (!catalog || !catalog.has_binary) {
+      return;
+    }
+    var select = el["engines-list"].querySelector(
+      'select.engine-version[data-engine="' + key + '"]'
+    );
+    var tag = select ? select.value : "";
+    if (!tag) {
+      setEngineStatus(key, "Choisissez une version à installer.");
+      return;
+    }
+
+    var button = el["engines-list"].querySelector(
+      'button[data-install="' + key + '"]'
+    );
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Installation…";
+    }
+    setEngineStatus(key, "Installation lancée, suivez le journal.");
+
+    try {
+      var result = await postJSON("/api/install", { engine: key, tag: tag });
+      if (!result.ok) {
+        setEngineStatus(key, result.message || "Installation impossible.");
+        if (button) {
+          button.disabled = false;
+          button.textContent = "Installer";
+        }
+        return;
+      }
+      setEngineStatus(key, result.message || "Installation lancée.");
+      window.setTimeout(function () {
+        loadCatalog(true);
+      }, 4000);
+      window.setTimeout(function () {
+        loadCatalog(true);
+        refreshState();
+      }, 12000);
+      window.setTimeout(function () {
+        loadCatalog(true);
+        refreshState();
+      }, 30000);
+    } catch (error) {
+      setEngineStatus(key, "Serveur injoignable.");
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Installer";
+      }
+    }
+  }
+
+  async function refreshState() {
+    try {
+      var snapshot = await getJSON("/api/state");
+      applyState(snapshot);
+    } catch (error) {
+    }
+  }
+
+  function highlightEngines() {
+    var card = el["card-engines"];
+    if (!card) {
+      return;
+    }
+    card.classList.remove("highlight");
+    void card.offsetWidth;
+    card.classList.add("highlight");
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.setTimeout(function () {
+      card.classList.remove("highlight");
+    }, 2600);
   }
 
   function guessPreferredModel(goggles) {
@@ -321,6 +570,7 @@
 
     if (!engine || !engine.found) {
       setStatus("error", "Le moteur de ce modèle n'est pas installé.");
+      highlightEngines();
       return;
     }
     if (!display) {
@@ -438,6 +688,13 @@
     });
     el["start-btn"].addEventListener("click", onStart);
     el["stop-btn"].addEventListener("click", onStop);
+    el["engines-list"].addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest("button[data-install]") : null;
+      if (!button) {
+        return;
+      }
+      installEngine(button.dataset.install);
+    });
     el["notice-toggle"].addEventListener("click", toggleNotice);
   }
 
@@ -459,6 +716,7 @@
       renderDisplays();
     }
 
+    loadCatalog(false);
     pollLog();
   }
 

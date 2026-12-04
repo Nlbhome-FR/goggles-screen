@@ -332,6 +332,92 @@ output {
   font-size: 13px;
 }
 
+.warning[hidden] {
+  display: none;
+}
+
+.card-wide,
+.alert {
+  grid-column: 1 / -1;
+}
+
+.alert {
+  margin: 0;
+}
+
+.card.highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(77, 163, 255, 0.5), var(--shadow);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.engines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.engine-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  padding: 14px;
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  background: rgba(28, 37, 50, 0.45);
+}
+
+.engine-info,
+.engine-controls {
+  min-width: 0;
+}
+
+.engine-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.engine-name {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.engine-path {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.engine-field {
+  margin-bottom: 10px;
+}
+
+.engine-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.engine-buttons .btn {
+  padding: 8px 14px;
+  text-decoration: none;
+}
+
+.engine-status {
+  margin: 0;
+  min-height: 1em;
+}
+
+.badge.ok {
+  background: rgba(63, 185, 80, 0.14);
+  border-color: rgba(63, 185, 80, 0.4);
+  color: #8fd694;
+}
+
 .status-row {
   display: flex;
   align-items: center;
@@ -537,6 +623,10 @@ output {
   }
 
   .grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .engine-row {
     grid-template-columns: 1fr;
   }
 

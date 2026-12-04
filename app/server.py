@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+import installer
 from detect import displays, find_engines, machine_state
 
 DEFAULT_PORT = 8730
@@ -201,6 +202,74 @@ class Hub:
             except Exception:
                 pass
 
+    def catalog(self, refresh=False):
+        try:
+            engines = {engine.key: engine for engine in find_engines()}
+        except Exception:
+            engines = {}
+
+        items = []
+        for key, meta in installer.ENGINES.items():
+            info = engines.get(key)
+            listing = installer.list_releases(key, refresh=refresh)
+            item = {
+                "key": key,
+                "label": meta.get("label", key),
+                "installed": bool(info and info.found),
+                "path": info.path if info else "",
+                "site": meta.get("site", ""),
+                "has_binary": bool(listing.get("has_binary", False)),
+                "releases": listing.get("releases", []),
+            }
+            if "error" in listing:
+                item["error"] = listing["error"]
+            items.append(item)
+        return {"ok": True, "engines": items}
+
+    def install(self, payload):
+        if not isinstance(payload, dict):
+            return {"ok": False, "message": "Requête invalide."}
+
+        engine_key = str(payload.get("engine", "")).strip()
+        tag = str(payload.get("tag", "")).strip()
+        if engine_key not in installer.ENGINES:
+            return {"ok": False, "message": "Moteur inconnu : %s." % (engine_key or "(vide)")}
+        if not tag:
+            return {"ok": False, "message": "Aucune version sélectionnée."}
+
+        label = installer.ENGINES[engine_key].get("label", engine_key)
+        self.log.add("Installation de %s (%s) demandée." % (label, tag))
+        thread = threading.Thread(
+            target=self._install_worker,
+            args=(engine_key, tag),
+            name="goggles-hub-install",
+            daemon=True,
+        )
+        thread.start()
+        return {"ok": True, "message": "Installation de %s lancée." % label}
+
+    def _install_worker(self, engine_key, tag):
+        result = installer.install(engine_key, tag, self.log.add)
+        if not result.get("ok"):
+            self.log.add("Installation échouée : %s"
+                         % (result.get("message") or "erreur inconnue"))
+            return
+
+        self.log.add("Installation lancée, vérification de la détection...")
+        for _ in range(10):
+            time.sleep(3)
+            try:
+                engines = {engine.key: engine for engine in find_engines()}
+            except Exception:
+                engines = {}
+            found = engines.get(engine_key)
+            if found is not None and found.found:
+                self.log.add("Détection : %s est maintenant installé (%s)."
+                             % (found.label, found.path))
+                return
+        self.log.add("Détection : le moteur n'est pas encore visible. "
+                     "Relancez Goggles Hub après l'installation.")
+
     def _pump(self, proc, label):
         try:
             if proc.stdout is not None:
@@ -264,6 +333,15 @@ class HubHandler(BaseHTTPRequestHandler):
             self._json({"lines": lines, "next": nxt})
         elif path == "/api/health":
             self._json({"ok": True})
+        elif path == "/api/catalog":
+            query = parse_qs(parsed.query)
+            refresh = query.get("refresh", ["0"])[0].lower() in ("1", "true", "yes", "on")
+            try:
+                self._json(self.hub.catalog(refresh=refresh))
+            except Exception as exc:
+                self.hub.log.add("Erreur de catalogue : %s" % exc)
+                self._json({"ok": False, "error": "Impossible de lire le catalogue.",
+                            "engines": []}, status=500)
         elif path.startswith("/ui/"):
             self._serve_static(path[len("/ui/"):])
         else:
@@ -279,6 +357,12 @@ class HubHandler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "message": "Corps JSON invalide."}, status=400)
                 return
             self._json(self.hub.start(payload))
+        elif path == "/api/install":
+            payload = self._read_json()
+            if payload is None:
+                self._json({"ok": False, "message": "Corps JSON invalide."}, status=400)
+                return
+            self._json(self.hub.install(payload))
         elif path == "/api/stop":
             self._json(self.hub.stop())
         else:

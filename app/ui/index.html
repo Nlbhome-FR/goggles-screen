@@ -20,6 +20,20 @@
 </header>
 
 <main class="layout">
+  <div class="warning alert" id="engines-alert" hidden>
+    Aucun moteur installé : choisissez-en un ci-dessous pour commencer.
+  </div>
+
+  <section class="card card-wide" id="card-engines">
+    <div class="card-head">
+      <h2>Moteurs</h2>
+    </div>
+    <p class="hint">Choisissez une version puis installez le moteur adapté à vos lunettes.</p>
+    <div id="engines-list" class="engines-list">
+      <p class="hint muted">Chargement du catalogue…</p>
+    </div>
+  </section>
+
   <section class="card" id="card-goggles">
     <div class="card-head">
       <h2>Lunettes</h2>
@@ -97,7 +111,7 @@
 </main>
 
 <footer class="app-footer">
-  <span>Goggles Hub — version <span id="app-version">1.0.0</span></span>
+  <span>Goggles Hub — version <span id="app-version">0.2.0</span></span>
   <button id="notice-toggle" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="notice">Notice</button>
 </footer>
 
