@@ -5,8 +5,10 @@ en local, sans ligne de commande.
 
 ## État actuel
 
-- **Windows** : moteur Goggles 3 (Shramko Goggles Link) détecté et lançable. Le chemin
-  Goggles 2 / Integra (Goggles Bridge) est branché côté détection, reste à valider.
+- **Windows** : v0.2.0. L'application détecte les moteurs installés, propose d'installer ceux qui
+  manquent, avec un **sélecteur de version alimenté par GitHub** et vérification **SHA-256** avant
+  exécution. Goggles 3 (Shramko) et Goggles 2 / Integra (Goggles Bridge) sont gérés ; l'installeur
+  de Shramko doit être pris sur la page officielle (aucun binaire publié sur GitHub).
 - **macOS / Linux** : l'application démarre et détecte l'environnement ; les moteurs ne sont pas
   encore embarqués.
 
