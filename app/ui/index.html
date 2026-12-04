@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goggles Hub</title>
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand">
+    <h1>Goggles Hub</h1>
+    <p class="subtitle">Lancez le moteur adapté à vos lunettes DJI, en local.</p>
+  </div>
+  <div class="host-info">
+    <span class="host-item"><span class="host-label">OS</span> <span id="os-info">—</span></span>
+    <span class="host-item"><span class="host-label">GPU</span> <span id="gpu-info">—</span></span>
+    <span class="host-item"><span class="host-label">Encodeurs</span> <span id="encoders-info" class="badges"></span></span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="card" id="card-goggles">
+    <div class="card-head">
+      <h2>Lunettes</h2>
+      <span class="step">1</span>
+    </div>
+    <p class="detected" id="goggles-detected">Détection en cours…</p>
+    <label class="field">
+      <span class="field-label">Modèle</span>
+      <select id="model-select"></select>
+    </label>
+    <p class="hint" id="engine-note"></p>
+  </section>
+
+  <section class="card" id="card-image">
+    <div class="card-head">
+      <h2>Image</h2>
+      <span class="step">2</span>
+    </div>
+
+    <div class="grid-2">
+      <label class="field">
+        <span class="field-label">Résolution</span>
+        <select id="resolution-select">
+          <option value="1920x1080" selected>1920x1080</option>
+          <option value="1280x720" disabled>1280x720 — le panneau n'a pas de scaler</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">Fréquence</span>
+        <select id="fps-select">
+          <option value="50">50 Hz</option>
+          <option value="100" selected>100 Hz</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="field">
+      <span class="field-label">Débit <output id="mbit-value" for="mbit-range">50 Mbit/s</output></span>
+      <input id="mbit-range" type="range" min="20" max="100" step="5" value="50">
+    </label>
+
+    <label class="field">
+      <span class="field-label">Écran source</span>
+      <select id="display-select"></select>
+    </label>
+    <p class="hint" id="display-hint">1920x1080 @100 Hz recommandé.</p>
+
+    <div class="warning" id="fps-warning" hidden></div>
+
+    <label class="check">
+      <input id="headtrack-checkbox" type="checkbox" checked>
+      <span>Head tracking</span>
+    </label>
+  </section>
+
+  <section class="card" id="card-action">
+    <div class="card-head">
+      <h2>Action</h2>
+      <span class="step">3</span>
+    </div>
+
+    <div class="status-row">
+      <span class="status" id="status" data-state="idle">prêt</span>
+      <span class="status-detail" id="status-detail"></span>
+    </div>
+
+    <div class="actions">
+      <button id="start-btn" class="btn btn-primary" type="button">Démarrer</button>
+      <button id="stop-btn" class="btn btn-danger" type="button" disabled>Arrêter</button>
+    </div>
+
+    <h3 class="log-title">Journal</h3>
+    <pre id="log" class="log" aria-live="polite"></pre>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <span>Goggles Hub — version <span id="app-version">1.0.0</span></span>
+  <button id="notice-toggle" class="btn btn-ghost" type="button" aria-expanded="false" aria-controls="notice">Notice</button>
+</footer>
+
+<section id="notice" class="notice" hidden>
+  <h2>Prérequis et limites</h2>
+  <ul>
+    <li>Windows est la plateforme cible ; la détection reste fonctionnelle ailleurs.</li>
+    <li>Résolution maximale : 1920x1080. Le panneau n'a pas de scaler, donc 1280x720 n'est pas disponible.</li>
+    <li>Fréquence : 50 ou 100 Hz uniquement.</li>
+    <li>Câble USB data requis (un câble de charge ne suffit pas).</li>
+    <li>Firmware des lunettes à jour.</li>
+    <li>Le moteur du modèle choisi doit être installé sur la machine.</li>
+  </ul>
+</section>
+
+<script src="/ui/app.js"></script>
+</body>
+</html>
