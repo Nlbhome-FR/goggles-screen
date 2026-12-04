@@ -315,7 +315,7 @@
       item.value = String(display.index);
       var label = "#" + display.index + " · " +
         (display.name || display.device || "écran") + " · " +
-        display.width + "x" + display.height + " @" + display.refresh + " Hz";
+        display.width + "x" + display.height + (display.refresh > 0 ? " @" + display.refresh + " Hz" : "");
       if (display.primary) {
         label += " · principal";
       }
@@ -351,7 +351,7 @@
     } else {
       el["display-hint"].textContent =
         "Recommandé : 1920x1080 @100 Hz (écran actuel : " +
-        display.width + "x" + display.height + " @" + display.refresh + " Hz).";
+        display.width + "x" + display.height + (display.refresh > 0 ? " @" + display.refresh + " Hz" : "") + ").";
     }
   }
 
@@ -366,7 +366,7 @@
       return;
     }
 
-    if (display.refresh < fps) {
+    if (display.refresh > 0 && display.refresh < fps) {
       warning.hidden = false;
       warning.textContent =
         "Attention : l'écran sélectionné affiche " + display.refresh +
