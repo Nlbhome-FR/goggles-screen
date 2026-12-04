@@ -5,10 +5,12 @@ en local, sans ligne de commande.
 
 ## État actuel
 
-- **Windows** : v0.2.0. L'application détecte les moteurs installés, propose d'installer ceux qui
-  manquent, avec un **sélecteur de version alimenté par GitHub** et vérification **SHA-256** avant
-  exécution. Goggles 3 (Shramko) et Goggles 2 / Integra (Goggles Bridge) sont gérés ; l'installeur
-  de Shramko doit être pris sur la page officielle (aucun binaire publié sur GitHub).
+- **Windows** : v0.3.4. Cases à cocher par modèle (Goggles 3 / 2), installation à la demande dans
+  une fenêtre dédiée, **sélecteur de version alimenté par GitHub** et vérification **SHA-256** avant
+  exécution, aucun appel réseau au démarrage. Arrêt **propre** du moteur (`WM_CLOSE`, code de sortie
+  130 comme un Ctrl+C) : le flux des lunettes se coupe en moins d'une seconde, et l'interface se
+  resynchronise seule (plus besoin de rafraîchir la page). Réglage conseillé : **1920×1080, 100 Hz,
+  40 Mbit/s**. Shramko doit être pris sur la page officielle (aucun binaire publié sur GitHub).
 - **macOS / Linux** : l'application démarre et détecte l'environnement ; les moteurs ne sont pas
   encore embarqués.
 
