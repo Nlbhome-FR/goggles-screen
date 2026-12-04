@@ -25,7 +25,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --clean --onefile --name GogglesHub
           --add-data "app/ui;ui"
-          --distpath dist --workpath build/work --specpath build
+          --distpath dist --workpath build/work
           app/main.py
 
       - name: Smoke test (start, query, stop)
