@@ -3,9 +3,7 @@ name: build-windows
 on:
   push:
     branches: [master]
-    paths:
-      - "app/**"
-      - ".github/workflows/build-windows.yml"
+    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
