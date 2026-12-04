@@ -142,8 +142,12 @@ class Hub:
                 return {"ok": False, "message": message}
 
             try:
+                flags = 0
+                if os.name == "nt":
+                    flags = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
                 proc = subprocess.Popen(
                     [engine.path],
+                    creationflags=flags,
                     cwd=os.path.dirname(engine.path) or None,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT,
@@ -169,20 +173,65 @@ class Hub:
 
         return {"ok": True, "message": "Démarrage de %s." % engine.label}
 
+    def _kill_stray_engines(self):
+        """Tue les moteurs lancés hors de Goggles Hub (à la main ou restés actifs)."""
+        if os.name != "nt":
+            return 0
+        try:
+            found = find_engines()
+        except Exception:
+            return 0
+        count = 0
+        for engine in found:
+            if not engine.found or not engine.path:
+                continue
+            image = os.path.basename(engine.path)
+            try:
+                completed = subprocess.run(
+                    ["taskkill", "/IM", image, "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=15,
+                    check=False,
+                )
+                if completed.returncode == 0:
+                    count += 1
+            except Exception:
+                pass
+        return count
+
     def stop(self):
         with self._lock:
             proc = self._proc
             if proc is None or proc.poll() is not None:
-                self.log.add("Aucun moteur en cours.")
-                return {"ok": False, "message": "Aucun moteur n'est en cours d'exécution."}
+                self._proc = None
+                stray = None
+            else:
+                stray = True
             label = self._engine_label or "Le moteur"
+
+        if stray is None:
+            # Aucun moteur démarré par l'application : on cherche quand même un
+            # moteur lancé à la main (ou un flux resté actif) et on le coupe.
+            killed = self._kill_stray_engines()
+            if killed:
+                self.log.add("Moteur lancé hors Goggles Hub arrêté.")
+                return {"ok": True,
+                        "message": "Moteur lancé hors Goggles Hub arrêté."}
+            self.log.add("Aucun moteur en cours.")
+            return {"ok": False, "message": "Aucun moteur n'est en cours d'exécution."}
 
         self.log.add("Arrêt de %s demandé..." % label)
         pid = getattr(proc, "pid", None)
-        killed = False
-        if os.name == "nt" and pid:
-            # Un moteur peut lancer un processus enfant (capture / service) :
-            # terminer seulement le parent laisse le flux actif.
+        stopped = False
+        if pid and _send_console_break(pid):
+            try:
+                proc.wait(timeout=10)
+                stopped = True
+                self.log.add("Ctrl+Break envoyé au moteur, flux coupé.")
+            except subprocess.TimeoutExpired:
+                self.log.add("Le moteur n'a pas répondu au Ctrl+Break, arrêt forcé.")
+        if not stopped and pid and os.name == "nt":
             try:
                 subprocess.run(
                     ["taskkill", "/PID", str(pid), "/T", "/F"],
@@ -191,10 +240,10 @@ class Hub:
                     timeout=15,
                     check=False,
                 )
-                killed = True
+                stopped = True
             except Exception:
-                killed = False
-        if not killed:
+                stopped = False
+        if not stopped:
             try:
                 proc.terminate()
             except Exception:
